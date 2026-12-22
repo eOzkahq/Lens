@@ -12,11 +12,13 @@ const SIGNAL_WEIGHTS = {
   temporal_burst: 0.14,
   dormancy_wakeup: 0.06,
   circadian_entropy: 0.08,
-  // Workflow & PR/Branch automation (0.35)
+  // Workflow & PR/Branch automation (0.43 max when sparse signals fire)
   fork_to_pr_latency: 0.14,
   ai_branch_prefix: 0.07,
   self_closed_spam: 0.05,
   repo_spray: 0.09,
+  watch_activity: 0.04,
+  repository_creation: 0.04,
   // Collaboration & diversity (0.17)
   collaboration_depth: 0.11,
   event_diversity: 0.06,
@@ -665,6 +667,104 @@ function scoreTitleRepetition(events: GitHubEventRecord[]): SignalBreakdown {
   )
 }
 
+/** 13. Watch / Star Burst Activity */
+function scoreWatchActivity(events: GitHubEventRecord[]): SignalBreakdown {
+  if (events.length < 8) {
+    return makeSignal(
+      'watch_activity',
+      'Watch / Star Burst Activity',
+      'workflow',
+      0,
+      0,
+      'watch events',
+      'Need at least 8 events to evaluate watch-farming bursts.',
+    )
+  }
+
+  const watches = events
+    .filter((e) => e.type === 'WatchEvent')
+    .sort((a, b) => toTimestamp(a.createdAt) - toTimestamp(b.createdAt))
+
+  if (watches.length < 5) {
+    return makeSignal(
+      'watch_activity',
+      'Watch / Star Burst Activity',
+      'workflow',
+      0,
+      watches.length,
+      'watch events',
+      'Normal star/watch activity.',
+    )
+  }
+
+  const ratio = watches.length / events.length
+  let fastPairs = 0
+  for (let i = 1; i < watches.length; i++) {
+    const deltaSec =
+      (toTimestamp(watches[i].createdAt) - toTimestamp(watches[i - 1].createdAt)) / 1000
+    if (deltaSec <= 20) fastPairs++
+  }
+
+  const score = ratio * 65 + (fastPairs / Math.max(1, watches.length - 1)) * 35
+  return makeSignal(
+    'watch_activity',
+    'Watch / Star Burst Activity',
+    'workflow',
+    score,
+    watches.length,
+    'watch events',
+    score >= 50
+      ? `Star-farming pattern: ${watches.length}/${events.length} events are WatchEvent (${fastPairs} rapid pairs <=20s).`
+      : `Normal watch ratio (${watches.length}/${events.length} events).`,
+    score >= 50 ? [`${watches.length} WatchEvents with ${fastPairs} rapid <=20s pairs`] : [],
+  )
+}
+
+/** 14. Rapid Repository Creation */
+function scoreRepositoryCreation(events: GitHubEventRecord[]): SignalBreakdown {
+  const repoCreates = events
+    .filter((e) => e.type === 'CreateEvent' && e.refType === 'repository')
+    .sort((a, b) => toTimestamp(a.createdAt) - toTimestamp(b.createdAt))
+
+  if (repoCreates.length < 3) {
+    return makeSignal(
+      'repository_creation',
+      'Rapid Repository Creation',
+      'workflow',
+      0,
+      repoCreates.length,
+      'created repos',
+      'Fewer than 3 repository creations in window.',
+    )
+  }
+
+  let fastCreates = 0
+  for (let i = 1; i < repoCreates.length; i++) {
+    const deltaSec =
+      (toTimestamp(repoCreates[i].createdAt) - toTimestamp(repoCreates[i - 1].createdAt)) /
+      1000
+    if (deltaSec <= 120) fastCreates++
+  }
+
+  const pushCount = events.filter((e) => e.type === 'PushEvent').length
+  const emptyRatio = pushCount === 0 ? 1 : Math.max(0, 1 - pushCount / repoCreates.length)
+  const score =
+    (fastCreates / Math.max(1, repoCreates.length - 1)) * 65 + emptyRatio * 35
+
+  return makeSignal(
+    'repository_creation',
+    'Rapid Repository Creation',
+    'workflow',
+    score,
+    repoCreates.length,
+    'created repos',
+    score >= 50
+      ? `Automated repo-creation burst: ${repoCreates.length} repos created (${fastCreates} within 2m).`
+      : `${repoCreates.length} repositories created at normal pace.`,
+    score >= 50 ? [`${repoCreates.length} repository CreateEvents (${fastCreates} <=120s apart)`] : [],
+  )
+}
+
 export function computeSignals(
   events: GitHubEventRecord[],
   profile?: GitHubUserProfile,
@@ -682,14 +782,23 @@ export function computeSignals(
     scoreAiBranchPrefix(events),
     scoreSelfClosedSpam(events),
     scoreRepoSpray(events),
+    scoreWatchActivity(events),
+    scoreRepositoryCreation(events),
     scoreCollaborationDepth(events),
     scoreEventDiversity(events),
     scoreTitleRepetition(events),
   ]
 
-  // Normalize across active weight (if profile wasn't passed, re-normalize without account signals)
+  // Normalize across active weight:
+  // - Skip account signals when profile wasn't passed
+  // - Skip specialized activity-burst signals (watch_activity, repository_creation) when score === 0 so they don't dilute PR-spray bots
+  const SPARSE_SIGNALS = new Set(['watch_activity', 'repository_creation'])
   const activeWeight = signals
-    .filter((s) => profile || s.category !== 'account')
+    .filter((s) => {
+      if (!profile && s.category === 'account') return false
+      if (SPARSE_SIGNALS.has(s.id) && s.score === 0) return false
+      return true
+    })
     .reduce((sum, s) => sum + s.weight, 0)
 
   const rawSum = signals.reduce((sum, s) => sum + s.weightedContribution, 0)
