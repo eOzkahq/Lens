@@ -2,6 +2,7 @@ name: eOzka Maintenance
 
 on:
   schedule:
+    - cron: "17 * * * *"
     - cron: "23 6 * * *"
   workflow_dispatch:
 
@@ -15,6 +16,7 @@ permissions:
 
 jobs:
   waiting-on-author:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 6 * * *'
     uses: eOzkahq/.github/.github/workflows/eozka-waiting-on-author.yml@main
     secrets:
       EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
