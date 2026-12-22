@@ -8,8 +8,6 @@ on:
     types: [created]
   issues:
     types: [opened, reopened, closed, labeled, unlabeled, assigned, unassigned]
-  pull_request_target:
-    types: [closed, ready_for_review, converted_to_draft]
   pull_request_review:
     types: [submitted, dismissed]
 
