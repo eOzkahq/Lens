@@ -240,4 +240,29 @@ allowed-users:
     expect(cfg.honeypot).toBe(true)
     expect(cfg.allowedUsers).toContain('dependabot[bot]')
   })
+
+  it('flags WatchEvent star-farming bursts and rapid repository creation', () => {
+    const base = Date.parse('2026-12-20T04:00:00Z')
+    const events: GitHubEventRecord[] = [
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `w-${i}`,
+        type: 'WatchEvent',
+        createdAt: new Date(base + i * 5_000).toISOString(),
+        repo: `target/repo-${i}`,
+      })),
+      ...Array.from({ length: 4 }, (_, i) => ({
+        id: `rc-${i}`,
+        type: 'CreateEvent',
+        refType: 'repository',
+        createdAt: new Date(base + 100_000 + i * 20_000).toISOString(),
+        repo: `farm/empty-${i}`,
+      })),
+    ]
+
+    const res = analyzeEvents('star-farm-bot', events)
+    const watchSig = res.signals.find((s) => s.id === 'watch_activity')
+    const repoCreateSig = res.signals.find((s) => s.id === 'repository_creation')
+    expect(watchSig?.score).toBeGreaterThanOrEqual(50)
+    expect(repoCreateSig?.score).toBeGreaterThanOrEqual(50)
+  })
 })
