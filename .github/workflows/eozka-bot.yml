@@ -7,9 +7,15 @@ on:
   issue_comment:
     types: [created]
   issues:
-    types: [opened, reopened]
+    types: [opened, reopened, closed, labeled, unlabeled, assigned, unassigned]
+  pull_request_target:
+    types: [closed, ready_for_review, converted_to_draft]
+  pull_request_review:
+    types: [submitted, dismissed]
 
 permissions:
+  actions: read
+  checks: read
   contents: read
   issues: write
   pull-requests: write
@@ -37,8 +43,16 @@ jobs:
       EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}
 
   issue-bot:
-    if: github.event_name == 'issues' && !github.event.issue.pull_request
+    if: github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'reopened') && !github.event.issue.pull_request
     uses: eOzkahq/.github/.github/workflows/eozka-issue-bot.yml@main
+    secrets:
+      EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
+      EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}
+
+  dashboard:
+    needs: [pr-bot, cla-bot, issue-bot]
+    if: always() && (github.event_name != 'issues' || !contains(github.event.issue.body, '<!-- eozka-maintainer-dashboard -->'))
+    uses: eOzkahq/.github/.github/workflows/eozka-dashboard.yml@main
     secrets:
       EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
       EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}
