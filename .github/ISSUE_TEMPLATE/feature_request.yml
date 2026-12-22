@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a new detector, analyzer heuristic, or integration for eozkahq/lens
+title: "feat(scope): <short summary>"
+labels: ["type:feature", "status:needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What gap or behavioral pattern does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Technical Specification
+      description: Proposed module, inputs/outputs, and explainability metrics.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Unit tests added and passing in `pnpm test`
+        - [ ] `pnpm -r build` passes cleanly

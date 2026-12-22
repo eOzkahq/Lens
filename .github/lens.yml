@@ -1,0 +1,12 @@
+version: 1
+mode: full
+auto-close: false
+honeypot: false
+comment-on-organic: false
+analyze-text: true
+allowed-users:
+  - Inkesk-Dozing
+trusted-author-associations:
+  - OWNER
+  - MEMBER
+  - COLLABORATOR

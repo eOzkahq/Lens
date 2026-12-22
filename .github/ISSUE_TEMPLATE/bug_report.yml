@@ -1,0 +1,24 @@
+name: Bug Report
+description: Report a false positive, false negative, or runtime bug in eozkahq/lens
+title: "fix(scope): <short summary>"
+labels: ["type:bug", "status:needs-triage"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Statement
+      description: What happened vs. what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Component / Package
+      placeholder: "packages/engine/src/signals.ts"
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Include CLI command, API request, or anonymized event payload (no tokens/PII).
+    validations:
+      required: true

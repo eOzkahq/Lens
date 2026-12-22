@@ -1,0 +1,20 @@
+{
+  "name": "@eozkahq/lens-action",
+  "version": "0.1.0",
+  "description": "GitHub Action for eozkahq/lens PR author scoring and shift detection.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@eozkahq/lens-engine": "workspace:*",
+    "octokit": "^4.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

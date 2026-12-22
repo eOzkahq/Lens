@@ -1,0 +1,47 @@
+name: "eozkahq Lens PR Scanner"
+description: "Explainable automation scoring, PR text analysis, honeypot traps, and behavioral shift detection."
+author: "eozkahq"
+inputs:
+  github-token:
+    description: "GitHub token for reading public events and labeling/commenting on PRs"
+    required: true
+  mode:
+    description: "Action mode: full | labels | comment | silent"
+    required: false
+    default: "full"
+  allowed-users:
+    description: "Comma-separated list of GitHub logins to bypass"
+    required: false
+    default: ""
+  trusted-author-associations:
+    description: "Comma-separated GitHub author associations to skip (e.g. OWNER,MEMBER,COLLABORATOR)"
+    required: false
+    default: "OWNER,MEMBER,COLLABORATOR"
+  analyze-text:
+    description: "Analyze PR description text for AI-generated boilerplate"
+    required: false
+    default: "true"
+  honeypot:
+    description: "Embed hidden LLM honeypot challenge in PR comment"
+    required: false
+    default: "false"
+  auto-close:
+    description: "Automatically close PRs classified as automation"
+    required: false
+    default: "false"
+outputs:
+  classification:
+    description: "Author classification (organic, mixed, automation, insufficient-data)"
+  score:
+    description: "Composite automation score (0-100)"
+  text-classification:
+    description: "PR description text classification"
+  text-score:
+    description: "PR description automation score (0-100)"
+  shift-detected:
+    description: "Whether a behavioral shift was detected (true/false)"
+  shift-severity:
+    description: "Shift severity (none, watch, alert)"
+runs:
+  using: "node22"
+  main: "dist/index.js"

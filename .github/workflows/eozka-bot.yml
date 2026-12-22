@@ -1,0 +1,44 @@
+name: eOzka Bot
+
+on:
+  workflow_run:
+    workflows: ["eOzka PR Trigger"]
+    types: [completed]
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: write
+  models: read
+
+jobs:
+  pr-bot:
+    if: >
+      github.event_name == 'workflow_run' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && (startsWith(github.event.comment.body, '/review') || contains(github.event.comment.body, '@eozka-bot review')))
+    uses: eOzkahq/.github/.github/workflows/eozka-pr-bot.yml@main
+    secrets:
+      EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
+      EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+  cla-bot:
+    if: >
+      github.event_name == 'workflow_run' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request != null)
+    uses: eOzkahq/.github/.github/workflows/eozka-cla.yml@main
+    secrets:
+      EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
+      EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}
+
+  issue-bot:
+    if: github.event_name == 'issues' && !github.event.issue.pull_request
+    uses: eOzkahq/.github/.github/workflows/eozka-issue-bot.yml@main
+    secrets:
+      EOZKA_BOT_APP_ID: ${{ secrets.EOZKA_BOT_APP_ID }}
+      EOZKA_BOT_PRIVATE_KEY: ${{ secrets.EOZKA_BOT_PRIVATE_KEY }}

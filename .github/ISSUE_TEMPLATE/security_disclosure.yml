@@ -1,0 +1,12 @@
+name: Security Disclosure
+description: Report a non-sensitive security hardening improvement
+title: "sec(scope): <short summary>"
+labels: ["type:security", "status:needs-triage"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Security Consideration
+      description: Describe the hardening improvement (do NOT post live exploits or secrets publicly).
+    validations:
+      required: true
