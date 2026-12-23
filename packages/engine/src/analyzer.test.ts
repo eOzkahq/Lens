@@ -265,4 +265,18 @@ allowed-users:
     expect(watchSig?.score).toBeGreaterThanOrEqual(50)
     expect(repoCreateSig?.score).toBeGreaterThanOrEqual(50)
   })
+
+  it('flags 14h+ continuous coding marathons with no rest gaps', () => {
+    const base = Date.parse('2026-12-21T00:00:00Z')
+    const events: GitHubEventRecord[] = Array.from({ length: 24 }, (_, i) => ({
+      id: `m-${i}`,
+      type: 'PushEvent',
+      createdAt: new Date(base + i * 40 * 60_000).toISOString(),
+      repo: 'eozkahq/lens',
+    }))
+
+    const res = analyzeEvents('marathon-bot', events)
+    const marathonSig = res.signals.find((s) => s.id === 'coding_marathons')
+    expect(marathonSig?.score).toBeGreaterThanOrEqual(65)
+  })
 })

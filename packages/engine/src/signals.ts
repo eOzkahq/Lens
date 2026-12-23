@@ -12,6 +12,7 @@ const SIGNAL_WEIGHTS = {
   temporal_burst: 0.14,
   dormancy_wakeup: 0.06,
   circadian_entropy: 0.08,
+  coding_marathons: 0.05,
   // Workflow & PR/Branch automation (0.43 max when sparse signals fire)
   fork_to_pr_latency: 0.14,
   ai_branch_prefix: 0.07,
@@ -765,6 +766,68 @@ function scoreRepositoryCreation(events: GitHubEventRecord[]): SignalBreakdown {
   )
 }
 
+/** 15. Coding Marathons (Continuous Non-Human Sessions) */
+function scoreCodingMarathons(events: GitHubEventRecord[]): SignalBreakdown {
+  if (events.length < 10) {
+    return makeSignal(
+      'coding_marathons',
+      'Continuous Coding Marathons',
+      'temporal',
+      0,
+      0,
+      'max session hours',
+      'Need at least 10 events to evaluate continuous session duration.',
+    )
+  }
+
+  const sorted = [...events].sort(
+    (a, b) => toTimestamp(a.createdAt) - toTimestamp(b.createdAt),
+  )
+
+  const maxGapMs = 45 * 60 * 1000
+  let sessionStart = toTimestamp(sorted[0].createdAt)
+  let prev = sessionStart
+  let sessionEvents = 1
+  let maxHours = 0
+  let maxSessionEvents = 0
+
+  for (let i = 1; i < sorted.length; i++) {
+    const ts = toTimestamp(sorted[i].createdAt)
+    if (ts - prev <= maxGapMs) {
+      sessionEvents++
+      const hours = (ts - sessionStart) / 3_600_000
+      if (hours > maxHours) {
+        maxHours = hours
+        maxSessionEvents = sessionEvents
+      }
+    } else {
+      sessionStart = ts
+      sessionEvents = 1
+    }
+    prev = ts
+  }
+
+  let score = 0
+  if (maxHours >= 14 && maxSessionEvents >= 12) score = 90
+  else if (maxHours >= 10 && maxSessionEvents >= 10) score = 65
+  else if (maxHours >= 8 && maxSessionEvents >= 10) score = 35
+
+  return makeSignal(
+    'coding_marathons',
+    'Continuous Coding Marathons',
+    'temporal',
+    score,
+    Number(maxHours.toFixed(1)),
+    'max session hours',
+    score >= 50
+      ? `Sustained ${maxHours.toFixed(1)}h continuous session (${maxSessionEvents} events with no >45m rest gap).`
+      : `Normal session span (max ${maxHours.toFixed(1)}h continuous).`,
+    score >= 50
+      ? [`${maxSessionEvents} events over ${maxHours.toFixed(1)}h without >45m break`]
+      : [],
+  )
+}
+
 export function computeSignals(
   events: GitHubEventRecord[],
   profile?: GitHubUserProfile,
@@ -778,6 +841,7 @@ export function computeSignals(
     scoreTemporalBurst(events),
     scoreDormancyWakeup(events),
     scoreCircadianEntropy(events),
+    scoreCodingMarathons(events),
     scoreForkToPrLatency(events),
     scoreAiBranchPrefix(events),
     scoreSelfClosedSpam(events),
@@ -792,7 +856,11 @@ export function computeSignals(
   // Normalize across active weight:
   // - Skip account signals when profile wasn't passed
   // - Skip specialized activity-burst signals (watch_activity, repository_creation) when score === 0 so they don't dilute PR-spray bots
-  const SPARSE_SIGNALS = new Set(['watch_activity', 'repository_creation'])
+  const SPARSE_SIGNALS = new Set([
+    'watch_activity',
+    'repository_creation',
+    'coding_marathons',
+  ])
   const activeWeight = signals
     .filter((s) => {
       if (!profile && s.category === 'account') return false
