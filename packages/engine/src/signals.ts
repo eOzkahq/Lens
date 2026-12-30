@@ -13,6 +13,7 @@ const SIGNAL_WEIGHTS = {
   dormancy_wakeup: 0.06,
   circadian_entropy: 0.08,
   coding_marathons: 0.05,
+  push_burst: 0.05,
   // Workflow & PR/Branch automation (0.43 max when sparse signals fire)
   fork_to_pr_latency: 0.14,
   ai_branch_prefix: 0.07,
@@ -828,6 +829,62 @@ function scoreCodingMarathons(events: GitHubEventRecord[]): SignalBreakdown {
   )
 }
 
+/** 16. Push Burst (Rapid-Fire PushEvent Clusters) */
+function scorePushBurst(events: GitHubEventRecord[]): SignalBreakdown {
+  const pushes = events
+    .filter((e) => e.type === 'PushEvent')
+    .sort((a, b) => toTimestamp(a.createdAt) - toTimestamp(b.createdAt))
+
+  if (pushes.length < 4) {
+    return makeSignal(
+      'push_burst',
+      'Push Burst Velocity',
+      'temporal',
+      0,
+      pushes.length,
+      'push events',
+      'Fewer than 4 PushEvents in window; normal push activity.',
+    )
+  }
+
+  let sub30sPairs = 0
+  let totalPairs = 0
+  const burstRepos = new Set<string>()
+  const evidence: string[] = []
+
+  for (let i = 1; i < pushes.length; i++) {
+    const deltaSec =
+      (toTimestamp(pushes[i].createdAt) - toTimestamp(pushes[i - 1].createdAt)) / 1000
+    totalPairs++
+    if (deltaSec <= 30) {
+      sub30sPairs++
+      burstRepos.add(pushes[i].repo)
+      if (evidence.length < 3) {
+        evidence.push(
+          `Consecutive PushEvents in ${pushes[i - 1].repo} / ${pushes[i].repo} within ${Math.round(deltaSec)}s`,
+        )
+      }
+    }
+  }
+
+  const ratio = totalPairs > 0 ? sub30sPairs / totalPairs : 0
+  const repoBonus = burstRepos.size >= 3 ? 25 : burstRepos.size >= 2 ? 12 : 0
+  const score = sub30sPairs >= 3 ? ratio * 75 + repoBonus : 0
+
+  return makeSignal(
+    'push_burst',
+    'Push Burst Velocity',
+    'temporal',
+    score,
+    sub30sPairs,
+    'pairs <= 30s',
+    score >= 45
+      ? `Rapid push burst: ${sub30sPairs}/${totalPairs} consecutive PushEvents within 30s across ${burstRepos.size} repo(s).`
+      : `Normal push spacing (${sub30sPairs} pairs <=30s).`,
+    score >= 45 ? evidence : [],
+  )
+}
+
 export function computeSignals(
   events: GitHubEventRecord[],
   profile?: GitHubUserProfile,
@@ -842,6 +899,7 @@ export function computeSignals(
     scoreDormancyWakeup(events),
     scoreCircadianEntropy(events),
     scoreCodingMarathons(events),
+    scorePushBurst(events),
     scoreForkToPrLatency(events),
     scoreAiBranchPrefix(events),
     scoreSelfClosedSpam(events),
@@ -860,6 +918,7 @@ export function computeSignals(
     'watch_activity',
     'repository_creation',
     'coding_marathons',
+    'push_burst',
   ])
   const activeWeight = signals
     .filter((s) => {

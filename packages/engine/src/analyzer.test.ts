@@ -279,4 +279,27 @@ allowed-users:
     const marathonSig = res.signals.find((s) => s.id === 'coding_marathons')
     expect(marathonSig?.score).toBeGreaterThanOrEqual(65)
   })
+
+  it('flags rapid multi-repo push bursts while ignoring small rebases', () => {
+    const base = Date.parse('2026-12-22T06:00:00Z')
+    const burstEvents: GitHubEventRecord[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `pb-${i}`,
+      type: 'PushEvent',
+      createdAt: new Date(base + i * 10_000).toISOString(),
+      repo: `org/repo-${i % 3}`,
+    }))
+    const burstRes = analyzeEvents('push-bot', burstEvents)
+    const pushSig = burstRes.signals.find((s) => s.id === 'push_burst')
+    expect(pushSig?.score).toBeGreaterThanOrEqual(60)
+
+    const rebaseEvents: GitHubEventRecord[] = Array.from({ length: 3 }, (_, i) => ({
+      id: `rb-${i}`,
+      type: 'PushEvent',
+      createdAt: new Date(base + i * 10_000).toISOString(),
+      repo: 'eozkahq/lens',
+    }))
+    const rebaseRes = analyzeEvents('human-dev', rebaseEvents)
+    const rebaseSig = rebaseRes.signals.find((s) => s.id === 'push_burst')
+    expect(rebaseSig?.score).toBe(0)
+  })
 })
